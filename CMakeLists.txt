@@ -8,17 +8,19 @@ set( DYLIB api_photoshop)
 
 project( Photoshop)
 
+find_package(SFML 3 REQUIRED COMPONENTS Graphics)
+
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build)
+
 file( GLOB_RECURSE SOURCES src/controller/*.cpp src/gui/*.cpp src/sys/*.cpp src/model/*.cpp, src/main.cpp)
 file( GLOB_RECURSE SRC_DYLIB src/api_impl/*.cpp src/sys/my_exceptions.cpp)
 
 add_library( ${DYLIB} SHARED ${SRC_DYLIB})
 add_executable( ${TARGET} ${SOURCES})
 
-target_link_directories( ${DYLIB} PRIVATE build/)
-target_link_libraries( ${DYLIB} PRIVATE sfml-graphics sfml-window sfml-system)
+target_link_libraries( ${DYLIB} PRIVATE SFML::Graphics)
 
-target_link_directories( ${TARGET} PRIVATE build/)
-target_link_libraries( ${TARGET} PRIVATE sfml-graphics sfml-window sfml-system)
+target_link_libraries( ${TARGET} PRIVATE SFML::Graphics)
 target_link_libraries( ${TARGET} PRIVATE api_photoshop)
 
 include_directories( headers)
@@ -61,15 +63,16 @@ foreach(LIB_DATA ${LIBRARIES})
     endforeach()
 
     add_library(${LIB_NAME} SHARED ${SRC_FILE_LIST})
-	target_link_directories( ${LIB_NAME} PRIVATE /opt/homebrew/lib/)
-	target_link_directories( ${LIB_NAME} PRIVATE build/)
-	target_link_libraries( ${LIB_NAME} PRIVATE sfml-graphics sfml-window sfml-system)
+	target_link_libraries( ${LIB_NAME} PRIVATE SFML::Graphics)
 	target_link_libraries( ${LIB_NAME} PRIVATE api_photoshop)
+    list(APPEND PLUGIN_TARGETS ${LIB_NAME})
 
     foreach( SRC_FILE ${SRC_FILE_LIST})
         list(REMOVE_ITEM SRC_FILE_LIST ${SRC_FILE})
     endforeach()
 
 endforeach()
+
+add_dependencies(${TARGET} ${PLUGIN_TARGETS})
 
 add_compile_options( -O3 -fcolor-diagnostics)

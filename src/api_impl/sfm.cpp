@@ -1,6 +1,7 @@
 #include <api_impl/sfm.hpp>
 #include <assert.h>
 #include <api_impl/canvas.hpp>
+#include <cstdint>
 #include <memory>
 #include <api_impl/windows.hpp>
 #include <sys/my_exceptions.hpp>
@@ -27,7 +28,7 @@ std::unique_ptr<ISprite> ISprite::create()
 
 
 RenderWindow::RenderWindow( unsigned int width, unsigned int height, const std::string& title)
-    : window_( sf::VideoMode(width, height), title)
+    : window_( sf::VideoMode({width, height}), title)
 {
     setFps( 60);
 }
@@ -90,108 +91,95 @@ vec2u RenderWindow::getSize() const
 
 bool RenderWindow::pollEvent( Event& event)
 {
-    sf::Event sfEvent;
+    auto sfEvent = window_.pollEvent();
 
-    if ( !window_.pollEvent(sfEvent) )
+    if ( !sfEvent )
     {
         return false;
     }
 
-    switch ( sfEvent.type )
+    if ( sfEvent->getIf<sf::Event::Closed>() )
     {
-        case sf::Event::Closed:
-            event.type = Event::Closed;
-            break;
-
-        case sf::Event::Resized:
-            event.type = Event::Resized;
-            event.size.width  = sfEvent.size.width;
-            event.size.height = sfEvent.size.height;
-            break;
-
-        case sf::Event::LostFocus:
-            event.type = Event::LostFocus;
-            break;
-
-        case sf::Event::GainedFocus:
-            event.type = Event::GainedFocus;
-            break;
-
-        case sf::Event::TextEntered:
-            event.type = Event::TextEntered;
-            event.text.unicode = sfEvent.text.unicode;
-            break;
-
-        case sf::Event::KeyPressed:
-            event.type = Event::KeyPressed;
-            event.key.code = static_cast<Keyboard::Key>(sfEvent.key.code);
-            event.key.alt     = sfEvent.key.alt;
-            event.key.control = sfEvent.key.control;
-            event.key.shift   = sfEvent.key.shift;
-            event.key.system  = sfEvent.key.system;
-            break;
-
-        case sf::Event::KeyReleased:
-            event.type = Event::KeyReleased;
-            event.key.code = static_cast<Keyboard::Key>(sfEvent.key.code);
-            event.key.alt     = sfEvent.key.alt;
-            event.key.control = sfEvent.key.control;
-            event.key.shift   = sfEvent.key.shift;
-            event.key.system  = sfEvent.key.system;
-            break;
-
-        case sf::Event::MouseWheelScrolled:
-            event.type = Event::MouseWheelScrolled;
-            event.mouseWheel.delta = sfEvent.mouseWheelScroll.delta;
-            event.mouseWheel.x     = sfEvent.mouseWheelScroll.x;
-            event.mouseWheel.y     = sfEvent.mouseWheelScroll.y;
-            event.mouseWheel.wheel = sfEvent.mouseWheelScroll.wheel == sf::Mouse::HorizontalWheel ?
-                                                                        sfm::Mouse::Wheel::Horizontal :
-                                                                        sfm::Mouse::Wheel::Vertical;
-            break;
-
-        case sf::Event::MouseButtonPressed:
-            event.type = Event::MouseButtonPressed;
-            event.mouseButton.button = static_cast<Mouse::Button>(sfEvent.mouseButton.button);
-            event.mouseButton.x = sfEvent.mouseButton.x;
-            event.mouseButton.y = sfEvent.mouseButton.y;
-            break;
-
-        case sf::Event::MouseButtonReleased:
-            event.type = Event::MouseButtonReleased;
-            event.mouseButton.button = static_cast<Mouse::Button>(sfEvent.mouseButton.button);
-            event.mouseButton.x = sfEvent.mouseButton.x;
-            event.mouseButton.y = sfEvent.mouseButton.y;
-            break;
-
-        case sf::Event::MouseMoved:
-            event.type = Event::MouseMoved;
-            event.mouseMove.x = sfEvent.mouseMove.x;
-            event.mouseMove.y = sfEvent.mouseMove.y;
-            break;
-
-        case sf::Event::MouseEntered:
-            event.type = Event::MouseEntered;
-            break;
-
-        case sf::Event::MouseLeft:
-            event.type = Event::MouseLeft;
-            break;
-
-        case sf::Event::MouseWheelMoved: // deprecated
-        case sf::Event::JoystickButtonPressed:
-        case sf::Event::JoystickButtonReleased:
-        case sf::Event::JoystickMoved:
-        case sf::Event::JoystickConnected:
-        case sf::Event::JoystickDisconnected:
-        case sf::Event::TouchBegan:
-        case sf::Event::TouchMoved:
-        case sf::Event::TouchEnded:
-        case sf::Event::SensorChanged:
-        case sf::Event::Count:
-        default:
-            event.type = Event::Unknown;
-            break;
+        event.type = Event::Closed;
+    }
+    else if ( const auto *resized = sfEvent->getIf<sf::Event::Resized>() )
+    {
+        event.type = Event::Resized;
+        event.size.width  = resized->size.x;
+        event.size.height = resized->size.y;
+    }
+    else if ( sfEvent->getIf<sf::Event::FocusLost>() )
+    {
+        event.type = Event::LostFocus;
+    }
+    else if ( sfEvent->getIf<sf::Event::FocusGained>() )
+    {
+        event.type = Event::GainedFocus;
+    }
+    else if ( const auto *text_entered = sfEvent->getIf<sf::Event::TextEntered>() )
+    {
+        event.type = Event::TextEntered;
+        event.text.unicode = text_entered->unicode;
+    }
+    else if ( const auto *key_pressed = sfEvent->getIf<sf::Event::KeyPressed>() )
+    {
+        event.type = Event::KeyPressed;
+        event.key.code = static_cast<Keyboard::Key>(key_pressed->code);
+        event.key.alt     = key_pressed->alt;
+        event.key.control = key_pressed->control;
+        event.key.shift   = key_pressed->shift;
+        event.key.system  = key_pressed->system;
+    }
+    else if ( const auto *key_released = sfEvent->getIf<sf::Event::KeyReleased>() )
+    {
+        event.type = Event::KeyReleased;
+        event.key.code = static_cast<Keyboard::Key>(key_released->code);
+        event.key.alt     = key_released->alt;
+        event.key.control = key_released->control;
+        event.key.shift   = key_released->shift;
+        event.key.system  = key_released->system;
+    }
+    else if ( const auto *mouse_wheel = sfEvent->getIf<sf::Event::MouseWheelScrolled>() )
+    {
+        event.type = Event::MouseWheelScrolled;
+        event.mouseWheel.delta = mouse_wheel->delta;
+        event.mouseWheel.x     = mouse_wheel->position.x;
+        event.mouseWheel.y     = mouse_wheel->position.y;
+        event.mouseWheel.wheel = mouse_wheel->wheel == sf::Mouse::Wheel::Horizontal ?
+                                                        sfm::Mouse::Wheel::Horizontal :
+                                                        sfm::Mouse::Wheel::Vertical;
+    }
+    else if ( const auto *mouse_button = sfEvent->getIf<sf::Event::MouseButtonPressed>() )
+    {
+        event.type = Event::MouseButtonPressed;
+        event.mouseButton.button = static_cast<Mouse::Button>(mouse_button->button);
+        event.mouseButton.x = mouse_button->position.x;
+        event.mouseButton.y = mouse_button->position.y;
+    }
+    else if ( const auto *mouse_button = sfEvent->getIf<sf::Event::MouseButtonReleased>() )
+    {
+        event.type = Event::MouseButtonReleased;
+        event.mouseButton.button = static_cast<Mouse::Button>(mouse_button->button);
+        event.mouseButton.x = mouse_button->position.x;
+        event.mouseButton.y = mouse_button->position.y;
+    }
+    else if ( const auto *mouse_move = sfEvent->getIf<sf::Event::MouseMoved>() )
+    {
+        event.type = Event::MouseMoved;
+        event.mouseMove.x = mouse_move->position.x;
+        event.mouseMove.y = mouse_move->position.y;
+    }
+    else if ( sfEvent->getIf<sf::Event::MouseEntered>() )
+    {
+        event.type = Event::MouseEntered;
+    }
+    else if ( sfEvent->getIf<sf::Event::MouseLeft>() )
+    {
+        event.type = Event::MouseLeft;
+    }
+    else
+    {
+        event.type = Event::Unknown;
     }
 
     return true;
@@ -207,7 +195,7 @@ void RenderWindow::draw( Drawable *target)
 
 
 PixelsArray::PixelsArray( size_t init_size)
-    :   pixels_( sf::Points, init_size), size_( init_size) {}
+    :   pixels_( sf::PrimitiveType::Points, init_size), size_( init_size) {}
 
 
 void PixelsArray::setColor( const Color &color, size_t ind)
@@ -273,7 +261,7 @@ void PixelsArray::draw( IRenderWindow *renderWindow) const
 
 void Image::create(unsigned int width, unsigned int height, const Color &color /*= Color(0, 0, 0)*/)
 {
-    image_.create( width, height, sf::Color( color.r, color.g, color.b, color.a));
+    image_.resize( {width, height}, sf::Color( color.r, color.g, color.b, color.a));
 }
 
 
@@ -285,7 +273,7 @@ void Image::create(vec2u size, const Color &color /*= Color(0, 0, 0)*/)
 
 void Image::create(unsigned int width, unsigned int height, const Color *pixels)
 {
-    image_.create( width, height, reinterpret_cast<const sf::Uint8 *>( pixels));
+    image_.resize( {width, height}, reinterpret_cast<const std::uint8_t *>( pixels));
 }
 
 
@@ -315,7 +303,7 @@ vec2u Image::getSize() const
 
 void Image::setPixel(unsigned int x, unsigned int y, const Color &color)
 {
-    image_.setPixel( x, y, sf::Color( color.r, color.g, color.b, color.a));
+    image_.setPixel( {x, y}, sf::Color( color.r, color.g, color.b, color.a));
 }
 
 
@@ -327,7 +315,7 @@ void Image::setPixel(vec2u pos, const Color &color)
 
 Color Image::getPixel(unsigned int x, unsigned int y) const
 {
-    sf::Color color = image_.getPixel( x, y);
+    sf::Color color = image_.getPixel( {x, y});
 
     return Color( color.r, color.g, color.b, color.a);
 }
@@ -359,21 +347,23 @@ std::unique_ptr<IImage> IImage::create()
 
 bool Texture::create(unsigned int width, unsigned int height)
 {
-    return texture_.create( width, height);
+    return texture_.resize( {width, height});
 }
 
 
 bool Texture::loadFromFile(const std::string& filename, const IntRect& area /*= IntRect()*/)
 {
-    sf::IntRect sf_area(area.pos.x, area.pos.y, area.size.x, area.size.y);
-    return texture_.loadFromFile( filename, sf_area);
+    sf::IntRect sf_area({area.pos.x, area.pos.y},
+                        {static_cast<int>(area.size.x), static_cast<int>(area.size.y)});
+    return texture_.loadFromFile( filename, false, sf_area);
 }
 
 
 bool Texture::loadFromMemory(const void* data, std::size_t size, const IntRect& area /*= IntRect()*/)
 {
-    sf::IntRect sf_area( area.pos.x, area.pos.y, area.size.x, area.size.y);
-    return texture_.loadFromMemory( data, size, sf_area);
+    sf::IntRect sf_area( {area.pos.x, area.pos.y},
+                         {static_cast<int>(area.size.x), static_cast<int>(area.size.y)});
+    return texture_.loadFromMemory( data, size, false, sf_area);
 }
 
 
@@ -402,7 +392,7 @@ void Texture::update(const Color *pixels)
     assert( pixels );
 
     vec2u size = getSize();
-    texture_.update( reinterpret_cast<const sf::Uint8 *>( pixels), size.x, size.y, 0, 0);
+    texture_.update( reinterpret_cast<const std::uint8_t *>( pixels), {size.x, size.y}, {0, 0});
 }
 
 
@@ -416,8 +406,12 @@ void Texture::update(const Color *pixels, unsigned int width, unsigned int heigh
 {
     assert( pixels );
 
-    texture_.update( reinterpret_cast<const sf::Uint8 *>( pixels), width, height, x, y);
+    texture_.update( reinterpret_cast<const std::uint8_t *>( pixels), {width, height}, {x, y});
 }
+
+
+Sprite::Sprite()
+    : sprite_( empty_texture_) {}
 
 
 void Sprite::setTexture(const ITexture *texture, bool reset_rect /*= false*/)
@@ -428,27 +422,27 @@ void Sprite::setTexture(const ITexture *texture, bool reset_rect /*= false*/)
 
 void Sprite::setTextureRect(const IntRect &rectangle)
 {
-    sf::IntRect sf_area(rectangle.pos.x, rectangle.pos.y,
-                        rectangle.size.x, rectangle.size.y);
+    sf::IntRect sf_area({rectangle.pos.x, rectangle.pos.y},
+                        {static_cast<int>(rectangle.size.x), static_cast<int>(rectangle.size.y)});
     sprite_.setTextureRect( sf_area);
 }
 
 
 void Sprite::setPosition(float x, float y)
 {
-    sprite_.setPosition( x, y);
+    sprite_.setPosition( {x, y});
 }
 
 
 void Sprite::setPosition(const vec2f &pos)
 {
-    sprite_.setPosition( pos.x, pos.y);
+    sprite_.setPosition( {pos.x, pos.y});
 }
 
 
 void Sprite::setScale(float factorX, float factorY)
 {
-    sprite_.setScale( factorX, factorY);
+    sprite_.setScale( {factorX, factorY});
 }
 
 Color Sprite::getColor() const
@@ -461,7 +455,7 @@ Color Sprite::getColor() const
 
 vec2u Sprite::getSize() const
 {
-    return vec2u( sprite_.getTextureRect().width, sprite_.getTextureRect().height);
+    return vec2u( sprite_.getTextureRect().size.x, sprite_.getTextureRect().size.y);
 }
 
 
@@ -473,7 +467,7 @@ void Sprite::setColor(const Color &color)
 
 void Sprite::setRotation(float angle)
 {
-    sprite_.setRotation( angle);
+    sprite_.setRotation( sf::degrees( angle));
 }
 
 
@@ -487,10 +481,10 @@ IntRect Sprite::getGlobalBounds() const
 {
     sf::IntRect sf_rect = sprite_.getTextureRect();
     IntRect rect = {};
-    rect.pos.x = sf_rect.left;
-    rect.pos.y = sf_rect.top;
-    rect.size.x = sf_rect.height;
-    rect.size.y= sf_rect.width;
+    rect.pos.x = sf_rect.position.x;
+    rect.pos.y = sf_rect.position.y;
+    rect.size.x = sf_rect.size.y;
+    rect.size.y= sf_rect.size.x;
 
     return rect;
 }
@@ -506,7 +500,7 @@ void Sprite::draw( IRenderWindow *renderWindow) const
 
 bool Font::loadFromFile( const std::string &filename)
 {
-    return font_.loadFromFile( filename);
+    return font_.openFromFile( filename);
 }
 
 
@@ -526,6 +520,10 @@ std::unique_ptr<IText> IText::create()
 {
     return std::make_unique<Text>();
 }
+
+
+Text::Text()
+    : text_( fallback_font_) {}
 
 
 void Text::setString(const std::string& string)
@@ -577,13 +575,13 @@ void Text::setOutlineThickness(float thickness)
 
 void Text::setPos(const vec2f &pos)
 {
-    text_.setPosition(pos.x, pos.y);
+    text_.setPosition({pos.x, pos.y});
 }
 
 
 void Text::setSize(const vec2f &size)
 {
-    text_.setCharacterSize(size.x);
+    text_.setCharacterSize(static_cast<unsigned int>(size.x));
 }
 
 sf::Text &Text::getText()
@@ -603,7 +601,7 @@ void Text::draw(IRenderWindow *renderWindow) const
 IntRect Text::getGlobalBounds() const
 {
     sf::FloatRect rect = text_.getGlobalBounds();
-    return IntRect(vec2i(rect.getPosition().x, rect.getPosition().y), vec2u(rect.getSize().x, rect.getSize().y));
+    return IntRect(vec2i(rect.position.x, rect.position.y), vec2u(rect.size.x, rect.size.y));
 }
 
 
@@ -648,7 +646,7 @@ void RectangleShape::setPosition(const vec2f &pos)
 {
     pos_ = pos;
 
-    shape_.setPosition( pos.x, pos.y);
+    shape_.setPosition( {pos.x, pos.y});
 }
 
 
@@ -660,7 +658,8 @@ void RectangleShape::setPosition(const vec2d &pos)
 
 void RectangleShape::setScale(const vec2f &scale)
 {
-    shape_.setScale( scale.x, scale.y);
+    scale_ = scale;
+    shape_.setScale( {scale.x, scale.y});
 }
 
 
@@ -674,7 +673,7 @@ void RectangleShape::setSize(const vec2u &size)
 
 void RectangleShape::setRotation(float angle)
 {
-    shape_.setRotation( angle);
+    shape_.setRotation( sf::degrees( angle));
 }
 
 
@@ -694,7 +693,7 @@ void RectangleShape::setOutlineThickness(float thickness)
 
 float RectangleShape::getRotation() const
 {
-    return shape_.getRotation();
+    return shape_.getRotation().asDegrees();
 }
 
 
@@ -744,7 +743,7 @@ const Color &RectangleShape::getOutlineColor() const
 const IImage *RectangleShape::getImage() const
 {
     sf::RenderTexture texture;
-    if ( !texture.create( CANVAS_SECTOR_SIZE.x, CANVAS_SECTOR_SIZE.y) )
+    if ( !texture.resize( {CANVAS_SECTOR_SIZE.x, CANVAS_SECTOR_SIZE.y}) )
         throw MY_EXCEPTION( "Failed to create render texture", nullptr);
 
     texture.draw( shape_);

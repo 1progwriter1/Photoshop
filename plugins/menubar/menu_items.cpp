@@ -344,18 +344,18 @@ sfm::IntRect fitTextToHeight(sf::Text& text, sfm::vec2i position, int height)
     text.setCharacterSize(characterSize);
 
     sf::FloatRect textBounds = text.getLocalBounds();
-    while ( textBounds.height > availableHeight && characterSize > 1 )
+    while ( textBounds.size.y > availableHeight && characterSize > 1 )
     {
         characterSize--;
         text.setCharacterSize(characterSize);
         textBounds = text.getLocalBounds();
     }
-    float width = textBounds.width + 2 * padding;
+    float width = textBounds.size.x + 2 * padding;
 
-    float x = position.x + padding - textBounds.left;
-    float y = position.y + padding + (availableHeight - textBounds.height) / 2 - textBounds.top;
+    float x = position.x + padding - textBounds.position.x;
+    float y = position.y + padding + (availableHeight - textBounds.size.y) / 2 - textBounds.position.y;
 
-    text.setPosition(x, y);
+    text.setPosition({x, y});
 
     return sfm::IntRect({position.x, position.y}, sfm::vec2u(static_cast<int>(width), static_cast<int>(height)));
 }

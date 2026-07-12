@@ -125,9 +125,10 @@ public:
 
 class Sprite : public ISprite
 {
+    sf::Texture empty_texture_;
     sf::Sprite sprite_;
 public:
-    Sprite() = default;
+    Sprite();
     ~Sprite() = default;
 
     void setTexture(const ITexture *texture, bool reset_rect = false) override;
@@ -166,9 +167,10 @@ public:
 
 class Text : public IText
 {
+    sf::Font fallback_font_;
     sf::Text text_;
 public:
-    Text() = default;
+    Text();
     ~Text() = default;
 
     void setString(const std::string& string) override;

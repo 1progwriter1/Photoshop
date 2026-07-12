@@ -16,7 +16,6 @@ static const char *PLUGINS_PATH[] =
 	"../build/libline.dylib",
 	"../build/libmenu_items.dylib",
 	"../build/libgauss_blur.dylib",
-	"../build/lib_unsharp_mask.dylib",
 	// "../build/lib_blur_filter.dylib",
 	// "../build/lib_blur_filter.dylib",
 	// "../build/lib_negative_filter.dylib",

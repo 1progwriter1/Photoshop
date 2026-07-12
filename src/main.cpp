@@ -18,7 +18,7 @@ int main()
 			throw MY_EXCEPTION( "Failed to load icon", nullptr);
 		}
 
-		ctrl.getSFMLWindow().setIcon(icon.getSize().x, icon.getSize().y, icon.getPixelsPtr());
+		ctrl.getSFMLWindow().setIcon(icon);
 
 		while (ctrl.inProgress())
 		{

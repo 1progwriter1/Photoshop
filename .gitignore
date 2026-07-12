@@ -10,3 +10,4 @@ latex/
 images/
 Doxyfile
 .cache
+cmake-build-debug
